@@ -4771,3 +4771,46 @@ h1,h2,h3{font-family:var(--font-serif);font-weight:600;letter-spacing:-.045em;li
     line-height:1.5 !important;
   }
 }
+
+/* Dane kontaktowe w sekcji Kontakt */
+.contact__details{
+  display:flex;
+  flex-direction:column;
+  align-items:flex-start;
+  gap:2px;
+  margin-top:30px;
+  font-style:normal;
+  font-family:'Manrope',var(--font-sans);
+  font-size:15px;
+  font-weight:300;
+  letter-spacing:.02em;
+}
+
+.contact__details a{
+  display:inline-block;
+  max-width:100%;
+  padding:6px 0;
+  color:rgba(255,255,255,.88);
+  overflow-wrap:anywhere;
+  transition:color .25s var(--ease);
+}
+
+.contact__details a:hover,
+.contact__details a:focus-visible{
+  color:var(--gold);
+}
+
+.contact__details .contact__address{
+  color:rgba(255,255,255,.62);
+}
+
+@media (max-width:760px){
+  .contact__details{
+    margin-top:24px;
+  }
+
+  .contact__details a{
+    padding:10px 0;
+    min-height:44px;
+  }
+}

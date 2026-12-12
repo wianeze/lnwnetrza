@@ -6,6 +6,41 @@ window.LN_SITE = {
   },
   "projects": [
     {
+      "slug": "bernardynska",
+      "title": "Bernardyńska",
+      "location": "Wrocław",
+      "year": "",
+      "area": "70 m²",
+      "cover": "assets/projects/bernardynska/cover.webp",
+      "description": "Apartament na wynajem w samym sercu Wrocławia, zaprojektowany w stylu Modern Classic.",
+      "images": [
+        "assets/projects/bernardynska/cover.webp",
+        "assets/projects/bernardynska/02.webp",
+        "assets/projects/bernardynska/03.webp",
+        "assets/projects/bernardynska/04.webp",
+        "assets/projects/bernardynska/05.webp",
+        "assets/projects/bernardynska/06.webp",
+        "assets/projects/bernardynska/07.webp"
+      ]
+    },
+    {
+      "slug": "nowoczesna-stodola",
+      "title": "Nowoczesna stodoła",
+      "location": "Dobroszyce",
+      "year": "",
+      "area": "",
+      "cover": "assets/projects/nowoczesna-stodola/cover.webp",
+      "description": "Salon w domu typu „nowoczesna stodoła”. Minimalistyczne wnętrze w stylu japandi, oparte na naturalnym drewnie, spokojnej kolorystyce i prostych formach.",
+      "images": [
+        "assets/projects/nowoczesna-stodola/cover.webp",
+        "assets/projects/nowoczesna-stodola/02.webp",
+        "assets/projects/nowoczesna-stodola/03.webp",
+        "assets/projects/nowoczesna-stodola/04.webp",
+        "assets/projects/nowoczesna-stodola/05.webp",
+        "assets/projects/nowoczesna-stodola/06.webp"
+      ]
+    },
+    {
       "slug": "ksiecia-witolda",
       "title": "Księcia Witolda",
       "location": "Wrocław",

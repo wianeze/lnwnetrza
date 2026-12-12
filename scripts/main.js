@@ -56,6 +56,14 @@ if(video && site.hero?.video){
   video?.remove();
 }
 
+function projectMeta(project){
+  return [
+    project.area ? `<span style="text-transform:none;">${project.area}</span>` : '',
+    project.location,
+    project.year
+  ].filter(Boolean).join(' · ');
+}
+
 function renderProjects(){
   const grid = $('#projectsGrid');
   if(!grid) return;
@@ -65,7 +73,7 @@ function renderProjects(){
       <span class="project-card__open">Otwórz galerię</span>
       <span class="project-card__content">
         <h3>${project.title}</h3>
-        <p><span style="text-transform:none;">${project.area}</span> · ${project.location} · ${project.year}</p>
+        <p>${projectMeta(project)}</p>
       </span>
     </button>
   `).join('');
@@ -190,7 +198,7 @@ function openProject(slug){
   currentProject = project;
   currentIndex = 0;
   $('#modalTitle').textContent = project.title;
-  $('#modalMeta').innerHTML = `<span style="text-transform:none;">${project.area}</span> · ${project.location} · ${project.year}`;
+  $('#modalMeta').innerHTML = projectMeta(project);
   $('#modalDesc').textContent = project.description || '';
   const thumbs = $('#galleryThumbs');
   thumbs.innerHTML = project.images.map((src, i) => `
