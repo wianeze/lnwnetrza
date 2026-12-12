@@ -127,6 +127,7 @@ if(isArtifact){
   if(existsExact('scripts/analytics.js')) fail('Artefakt testowy: zawiera scripts/analytics.js');
   if(/googletagmanager\.com|G-[A-Z0-9]{6,}/.test(html)) fail('Artefakt testowy: index.html zawiera odwołanie do Google Tag Manager / ID GA');
   if(formToSendPhp) fail('Artefakt testowy: formularz nadal wysyła do send.php');
+  if(/id=["']cookieSettings["']/.test(html)) fail('Artefakt testowy: widoczny przycisk „Ustawienia cookies” (bez GA4 nie działa)');
   if(!hasTestMode) fail('Artefakt testowy: brak skryptu test-env/test-mode.js');
   const forbidden = listFiles(root, file => /\.(php|md)$/i.test(file) || /(^|\/)\.(env|git)/.test(rel(file)) || /\.(zip|rar|7z|psd|heic|cr2|nef|dng)$/i.test(file));
   forbidden.forEach(file => fail(`Artefakt testowy: niedozwolony plik ${rel(file)}`));
@@ -136,6 +137,7 @@ if(isArtifact){
   if(hasNoindex) fail('Pliki produkcyjne: index.html zawiera noindex (zmiana testowa nie może trafić na LH.pl)');
   if(!hasAnalytics) fail('Pliki produkcyjne: index.html nie ładuje analytics.js');
   if(!formToSendPhp) fail('Pliki produkcyjne: formularz nie wysyła do send.php');
+  if(!/id=["']cookieSettings["']/.test(html)) fail('Pliki produkcyjne: brak przycisku „Ustawienia cookies”');
   if(hasTestMode) fail('Pliki produkcyjne: index.html ładuje test-env/test-mode.js');
   if(existsExact('test-env')) fail('Pliki produkcyjne: katalog test-env/ nie może być w plikach strony');
 }

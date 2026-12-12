@@ -2,7 +2,7 @@
 // Buduje artefakt testowy GitHub Pages w katalogu _site/.
 // Pliki źródłowe (wdrażane na LH.pl) NIE są modyfikowane — zmiany testowe istnieją tylko w _site/:
 //   - noindex (strona testowa nie trafia do wyszukiwarek),
-//   - brak analytics.js (żadnego ruchu w produkcyjnym GA4),
+//   - brak analytics.js (żadnego ruchu w produkcyjnym GA4) i przycisku „Ustawienia cookies”,
 //   - formularz nie wysyła danych (komunikat testowy w #formNote),
 //   - tylko pliki strony (bez send.php, dokumentacji, narzędzi).
 import fs from 'node:fs';
@@ -44,6 +44,11 @@ replaceOnce(
   /[ \t]*<script src="scripts\/analytics\.js[^"]*"[^>]*><\/script>\r?\n/,
   '',
   'usunięcie GA4'
+);
+replaceOnce(
+  /[ \t]*<button class="cookie-settings-link" id="cookieSettings"[^>]*>[^<]*<\/button>\r?\n/,
+  '',
+  'ukrycie przycisku Ustawienia cookies (bez GA4 nie ma czego ustawiać)'
 );
 replaceOnce(
   'id="contactForm" action="send.php"',
