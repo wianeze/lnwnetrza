@@ -1,0 +1,70 @@
+# --- Zdjęcia źródłowe (pełna rozdzielczość, nieużywane bezpośrednio przez stronę) ---
+# Eksporty z Google Drive, np. "Bernardyńska LNW-20261212T101459Z-1-001/"
+*-20[0-9][0-9][0-9][0-9][0-9][0-9]T[0-9][0-9][0-9][0-9][0-9][0-9]Z-*/
+/Bernardyńska LNW*/
+/nowoczesna stodoła*/
+/zrodla/
+/source/
+/_source/
+*.CR2
+*.CR3
+*.NEF
+*.ARW
+*.DNG
+*.HEIC
+*.heic
+*.psd
+*.tif
+*.tiff
+
+# --- Archiwa ---
+*.zip
+*.rar
+*.7z
+*.tar
+*.tar.gz
+*.tgz
+
+# --- Kopie zapasowe i pliki tymczasowe ---
+*.bak
+*.tmp
+*.temp
+*.swp
+*~
+*.log
+/backup/
+/backups/
+/tmp/
+/temp/
+
+# --- Dane dostępowe i konfiguracja lokalna ---
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+credentials*.json
+secrets*.json
+*.ftpconfig
+sftp-config.json
+.vscode/sftp.json
+.claude/settings.local.json
+.claude/launch.json
+
+# --- Narzędzia / system ---
+node_modules/
+.agents/
+.idea/
+.vscode/
+Thumbs.db
+desktop.ini
+.DS_Store
+
+# --- Pliki prywatne: NIGDY do publicznego repo (wersjonowane w prywatnym repo) ---
+/send.php
+/PROJECT_STATUS.md
+/CLAUDE.md
+
+# --- Artefakt testowy GitHub Pages (budowany lokalnie/w CI) ---
+/_site/

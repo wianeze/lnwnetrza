@@ -4636,6 +4636,51 @@ h1,h2,h3{font-family:var(--font-serif);font-weight:600;letter-spacing:-.045em;li
   }
 }
 
+/* Wspolna typografia lekkich opisow sekcji i uslug. */
+.projects .section__intro > p:last-child,
+.service-row p,
+.press__intro > p:last-child,
+.contact__copy > p:not(.eyebrow){
+  font-family:'Manrope',var(--font-sans) !important;
+  font-size:15px !important;
+  font-weight:200 !important;
+}
+
+.press__intro > p:last-child,
+.contact__copy > p:not(.eyebrow),
+.service-row__previewCopy p{
+  color:rgba(255,255,255,.72) !important;
+}
+
+.service-row > div > p{
+  color:rgba(28,24,21,.72) !important;
+}
+
+.service-row > div > p,
+.service-row__previewCopy p{
+  font-weight:300 !important;
+}
+
+.team-bio > p:not(.eyebrow){
+  font-family:'Manrope',var(--font-sans) !important;
+  font-weight:300 !important;
+}
+
+.studio__body{
+  font-family:'Manrope',var(--font-sans) !important;
+  font-weight:300 !important;
+}
+
+#modalDesc{
+  font-family:'Manrope',var(--font-sans) !important;
+  font-weight:300 !important;
+}
+
+.press-card--text p{
+  font-family:'Manrope',var(--font-sans) !important;
+  font-weight:300 !important;
+}
+
 @media (min-width:761px) and (max-width:1180px){
   .team{
     display:grid !important;

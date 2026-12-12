@@ -2,6 +2,42 @@
   display: none;
 }
 
+@media (max-width: 760px) {
+  .projects .section__intro .section__number {
+    margin-top: -46px !important;
+  }
+
+  .services__middle .section__number {
+    margin-top: -52px !important;
+  }
+
+  .studio__about .section__number {
+    margin-top: -40px !important;
+  }
+
+  .press__intro .section__number {
+    margin-top: -20px !important;
+  }
+
+  .contact__copy .section__number {
+    margin-top: -56px !important;
+  }
+
+  .service-row {
+    min-height: 140px !important;
+    padding-top: 12px !important;
+    padding-bottom: 12px !important;
+  }
+
+  .form-note:empty {
+    display: none !important;
+  }
+
+  .contact__map {
+    margin-top: -21px !important;
+  }
+}
+
 .hero__title .hero__title-a {
   display: inline !important;
 }
@@ -123,6 +159,10 @@
     place-items: center !important;
     padding: 0 !important;
     transform: none !important;
+  }
+
+  .topbar__social--fb {
+    transform: translate(5px, -3px) !important;
   }
 
   .topbar__cta {
@@ -302,6 +342,16 @@
 }
 
 @media (max-width: 760px) {
+  .hero__actions .button,
+  .hero__worktext {
+    font-family: 'Manrope', var(--font-sans) !important;
+    font-weight: 200 !important;
+  }
+
+  .hero__actions .button {
+    min-height: 44px !important;
+  }
+
   .topbar__menu span,
   .hero .eyebrow::before,
   .hero .eyebrow::after,
@@ -324,7 +374,7 @@
   .hero__stats {
     position: static !important;
     inset: auto !important;
-    transform: translateY(15px) !important;
+    transform: translateY(25px) !important;
   }
 
   .hero__stat {
