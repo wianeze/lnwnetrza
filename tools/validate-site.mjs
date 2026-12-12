@@ -155,7 +155,12 @@ if(!description) fail('SEO: brak meta description');
 else if(description.length > 160) warn(`SEO: meta description ma ${description.length} znaków (zalecane ≤ 160)`);
 const canonical = (html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i) || [])[1];
 if(canonical !== PROD_URL) fail(`SEO: canonical powinien wskazywać ${PROD_URL} (jest: ${canonical || 'brak'})`);
-['og:type', 'og:site_name', 'og:locale', 'og:url', 'og:title', 'og:description', 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt'].forEach(key => {
+// Artefakty Pages: obraz Open Graph zablokowany do czasu potwierdzenia praw (TASK-009) — wymagany brak og:image i pliku.
+if(isArtifact){
+  if(/og:image|assets\/og\//.test(html)) fail('Artefakt testowy: zawiera obraz Open Graph (og:image / assets/og/) — publikacja zablokowana do potwierdzenia praw');
+  if(existsExact('assets/og')) fail('Artefakt testowy: zawiera katalog assets/og/ (obraz Open Graph zablokowany)');
+}
+['og:type', 'og:site_name', 'og:locale', 'og:url', 'og:title', 'og:description', ...(isArtifact ? [] : ['og:image', 'og:image:width', 'og:image:height', 'og:image:alt'])].forEach(key => {
   if(!metaContent('property', key)) fail(`Open Graph: brak ${key}`);
 });
 if(metaContent('property', 'og:url') && metaContent('property', 'og:url') !== PROD_URL) fail('Open Graph: og:url musi być równy adresowi produkcyjnemu');
@@ -287,6 +292,15 @@ if(!isArtifact){
     inline.forEach(hash => { if(csp && !csp.includes(hash)) fail(`${conf}: CSP nie zawiera skrótu ${hash} skryptu inline z index.html (zmieniono skrypt lub końce linii — zaktualizuj skrót)`); });
   }
 } else if(existsExact('server')) fail('Artefakt testowy: zawiera katalog server/ (konfiguracja LH.pl nie należy do strony)');
+
+// 6. UX i dostępność (TASK-009)
+if(html.includes('\uFFFD')) fail('Dostępność: index.html zawiera uszkodzone znaki (U+FFFD) — sprawdź kodowanie, np. strzałki galerii');
+if(!/<noscript><style>[^<]*\.reveal\{opacity:1/.test(html)) fail('Dostępność: brak <noscript> pokazującego treść .reveal bez JavaScriptu');
+const mainCss = fs.readFileSync(path.join(root, 'styles/main.css'), 'utf8');
+if(!/prefers-reduced-motion:reduce\)\{[\s\S]{0,300}?\.reveal\{opacity:1/.test(mainCss)) fail('Dostępność: brak reguły prefers-reduced-motion pokazującej treść .reveal');
+const mobileCta = html.match(/<a class="mobile-cta" href="#([^"]+)"/);
+if(mobileCta && !new RegExp(`id="${mobileCta[1]}"`).test(html)) fail(`UX: mobilny skrót do kontaktu wskazuje nieistniejącą kotwicę #${mobileCta[1]}`);
+if(!/id="projectModal"[^>]*role="dialog"[^>]*aria-modal="true"/.test(html)) fail('Dostępność: galeria musi być oknem dialogowym (role="dialog", aria-modal="true")');
 
 // 4. Rozdzielenie środowisk
 const hasNoindex = /<meta\s+name=["']robots["'][^>]*noindex/i.test(html);

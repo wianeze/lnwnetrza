@@ -4830,3 +4830,90 @@ h1,h2,h3{font-family:var(--font-serif);font-weight:600;letter-spacing:-.045em;li
 /* TASK-007B: zdjęcie podglądu usługi ładuje się dopiero przy interakcji (scripts/main.js) i pojawia się płynnie po wczytaniu. */
 .service-row__preview img{opacity:0;transition:opacity .3s var(--ease)}
 .service-row__preview img.is-loaded{opacity:1}
+
+/* TASK-009: UX mobile, dotyk i dostępność (Release 1.2) — bez zmiany identyfikacji wizualnej. */
+/* Nagłówek hero: spacje między liniami, gdy spany są w jednej linii (761–1180 px) — także poprawna nazwa dostępności. */
+.hero__title > span:not(:last-child)::after{content:" "}
+/* Fokus z klawiatury: spójny, widoczny pierścień w złocie marki (myszka i dotyk bez zmian). */
+:where(a[href],button,summary,[tabindex]):focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.contact__form :where(input,select,textarea):focus-visible{outline:1px solid var(--gold);outline-offset:0}
+/* Większe pola dotyku bez zmiany wyglądu: niewidoczna powierzchnia wokół małych linków i ikon. */
+.topbar__social,.social-icon,.contact__links a,.cookie-settings-link,.contact__details a,#navToggleMobile{position:relative}
+.topbar__social::after,.social-icon::after,.contact__links a::after,.cookie-settings-link::after,.contact__details a::after,#navToggleMobile::after,.hero__worklink::after{content:"";position:absolute}
+.topbar__social::after{inset:-13px -8px}
+.social-icon::after{inset:-5px}
+.contact__links a::after,.cookie-settings-link::after{inset:-12px -4px}
+.contact__details a::after{inset:-5px 0}
+#navToggleMobile::after{inset:-3px}
+.hero__worklink::after{inset:-13px 0}
+.project-modal__close{width:44px !important;height:44px !important}
+.cookie-consent .cookie-consent__button{min-height:44px}
+/* Sekcja „O nas” na desktopie: szerokość bez szyny bocznej (wcześniej wychodziła poza ekran → poziome przewijanie). */
+@media (min-width:1181px){
+  .team{width:calc(100% - var(--rail)) !important}
+  .topbar__nav a:not(.topbar__social){position:relative}
+  .topbar__nav a:not(.topbar__social)::after{content:"";position:absolute;inset:-13px -4px}
+  /* Podgląd usługi także z klawiatury (Tab), nie tylko po najechaniu. */
+  .service-row:focus-visible{z-index:30}
+  .service-row:focus-visible .service-row__preview{opacity:1;transform:translateY(-50%) translateX(0) scale(1)}
+  .service-row:first-child:focus-visible .service-row__preview,
+  .service-row:nth-child(2):focus-visible .service-row__preview,
+  .service-row:nth-child(4):focus-visible .service-row__preview,
+  .service-row:last-child:focus-visible .service-row__preview{transform:translateX(0) scale(1)}
+  .contact__form :where(input:not([type=checkbox]),select,textarea){font-size:14px}
+}
+/* Tablet: karty realizacji nie węższe niż 210 px (tytuły nie są obcinane); pola formularza 16 px (iPad nie powiększa strony). */
+@media (min-width:761px) and (max-width:1180px){
+  .project-card{flex-basis:max(calc(33.333% - .67px),210px) !important}
+  .contact__form :where(input:not([type=checkbox]),select,textarea){font-size:16px !important}
+}
+/* Mobile: czytelność dobrana do funkcji tekstu, bez zmiany hierarchii. */
+@media (max-width:760px){
+  .hero__lead{font-size:15px !important;line-height:1.5 !important}
+  /* Przejście do Kontaktu (CTA, menu): numer sekcji nie chowa się pod stałym paskiem górnym. */
+  #kontakt{scroll-margin-top:72px}
+  .contact__form label{font-size:12px !important}
+  .contact__form :where(input:not([type=checkbox]),select,textarea){font-size:16px !important}
+  .checkbox-dropdown__label{font-size:12px !important}
+  .checkbox-dropdown__value,.checkbox-row span{font-size:14px !important}
+  .privacy-note{font-size:13px !important}
+  .project-card p,.project-card__open{font-size:11px !important}
+  .team-bio p{font-size:13px !important;line-height:1.55 !important}
+  .cookie-consent p{font-size:13px !important}
+  .cookie-consent__button{font-size:12px !important}
+  .cookie-settings-link{font-size:12px !important}
+  /* Publikacje: jedna kolumna pod nagłówkiem zamiast kart szerokości 70 px (opisy na mobile pozostają ukryte jak dotąd — ich pokazanie opóźniało LCP o ok. 0,25 s w pomiarze). */
+  .press{grid-template-columns:minmax(0,1fr) !important}
+  .press__grid{grid-template-columns:minmax(0,1fr) !important;gap:10px !important;padding:8px 20px 36px !important}
+  .press-card--text{min-height:0 !important;padding:20px 20px 18px !important;gap:10px !important;align-items:flex-start !important;justify-content:flex-start !important;text-align:left !important}
+  .press-card--text h3{font-size:19px !important;line-height:1.15 !important}
+  .press-card__action{font-size:11px !important;max-width:none !important;letter-spacing:.14em !important;line-height:1.4 !important;min-height:24px;display:inline-flex !important;align-items:center}
+}
+/* Mobilny skrót do kontaktu: subtelny, pojawia się przy przewijaniu w górę poza hero i sekcją Kontakt (scripts/main.js). */
+.mobile-cta{display:none}
+@media (max-width:760px){
+  .mobile-cta{display:inline-flex;align-items:center;justify-content:center;position:fixed;z-index:90;right:16px;bottom:calc(16px + env(safe-area-inset-bottom, 0px));min-height:44px;padding:0 20px;background:rgba(9,10,10,.86);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);border:1px solid rgba(200,170,123,.55);color:#fff;text-transform:uppercase;letter-spacing:.16em;font-size:11px;font-weight:600;opacity:0;visibility:hidden;transform:translateY(10px);transition:opacity .3s var(--ease),transform .3s var(--ease),visibility .3s}
+  .mobile-cta.is-visible{opacity:1;visibility:visible;transform:none}
+}
+/* Galeria: gest przesunięcia w poziomie obsługuje skrypt; przewijanie tła zablokowane, panel nie „przelewa” przewijania. */
+.gallery{touch-action:pan-y pinch-zoom}
+.project-modal__panel{overscroll-behavior:contain}
+/* Treść nigdy nie zostaje niewidoczna: ograniczenie animacji w systemie wyłącza efekt reveal i animacje. */
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto !important}
+  .reveal{opacity:1 !important;transform:none !important}
+  *,*::before,*::after{animation-duration:.01ms !important;animation-iteration-count:1 !important;transition-duration:.01ms !important;scroll-behavior:auto !important}
+}
+/* TASK-009 (cd.): etykiety statystyk w hero czytelne na telefonie (było 8–9 px), pola dotyku bez nakładania się. */
+@media (max-width:760px){
+  .hero .hero__stats .hero__stat span{font-size:10px !important;letter-spacing:.1em !important;line-height:1.35 !important}
+  .topbar .topbar__social::after{inset:-13px -4px}
+}
+@media (min-width:761px) and (max-width:1180px){
+  .topbar__nav a:not(.topbar__social){position:relative}
+  .topbar__nav a:not(.topbar__social)::after{content:"";position:absolute;inset:-16px -6px}
+}
+/* TASK-009: na ekranach < 360 px drugi wiersz nagłówka hero (342 px) był przycinany — zmniejsza się proporcjonalnie, od 360 px bez zmian. */
+@media (max-width:359px){
+  .hero .hero__title > span:nth-child(n+2){font-size:min(21.08px, calc((100vw - 24px) * .0616)) !important}
+}

@@ -31,7 +31,8 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape') setNav(false);
 });
 
-const observer = new IntersectionObserver(entries => {
+// Bez IntersectionObserver treść pokazuje się od razu (nigdy nie zostaje niewidoczna).
+const observer = !('IntersectionObserver' in window) ? { observe: el => el.classList.add('is-visible'), unobserve(){} } : new IntersectionObserver(entries => {
   entries.forEach(entry => {
     if(entry.isIntersecting){
       entry.target.classList.add('is-visible');
@@ -214,6 +215,7 @@ function renderAbout(){
 }
 
 let currentProject = null;
+let galleryReturnFocus = null;
 let currentIndex = 0;
 function openProject(slug){
   const project = (site.projects || []).find(p => p.slug === slug);
@@ -229,10 +231,13 @@ function openProject(slug){
   `).join('');
   $$('#galleryThumbs img').forEach(thumb => thumb.addEventListener('error', () => { if(thumb.src !== thumb.dataset.full) thumb.src = thumb.dataset.full; }, { once:true }));
   $$('#galleryThumbs button').forEach(btn => btn.addEventListener('click', () => showImage(Number(btn.dataset.index))));
+  if(!$('#projectModal').classList.contains('is-open')) galleryReturnFocus = document.activeElement;
   $('#projectModal').classList.add('is-open');
   $('#projectModal').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
+  document.body.classList.add('gallery-open');
   showImage(0);
+  setTimeout(() => $('.project-modal__close')?.focus({ preventScroll:true }), 40);
 }
 // Lekkie miniatury paska galerii (assets/projects/<slug>/thumbs/); pełne zdjęcie ładuje się dopiero przy wyświetleniu.
 function galleryThumbSrc(src){
@@ -275,13 +280,17 @@ function showImage(index){
       img.classList.remove('is-animating-next','is-animating-prev');
     }, 420);
   }
-  $$('#galleryThumbs button').forEach((btn, i) => btn.classList.toggle('is-active', i === nextIndex));
+  $$('#galleryThumbs button').forEach((btn, i) => { btn.classList.toggle('is-active', i === nextIndex); if(i === nextIndex) btn.setAttribute('aria-current', 'true'); else btn.removeAttribute('aria-current'); });
   preloadGalleryImage(nextIndex + 1);
 }
 function closeProject(){
+  if(!$('#projectModal')?.classList.contains('is-open')) return;
   $('#projectModal').classList.remove('is-open');
   $('#projectModal').setAttribute('aria-hidden', 'true');
   document.body.style.overflow = '';
+  document.body.classList.remove('gallery-open');
+  if(galleryReturnFocus && document.contains(galleryReturnFocus)) galleryReturnFocus.focus({ preventScroll:true });
+  galleryReturnFocus = null;
 }
 $('#galleryPrev')?.addEventListener('click', () => showImage(currentIndex - 1));
 $('#galleryNext')?.addEventListener('click', () => showImage(currentIndex + 1));
@@ -290,7 +299,25 @@ document.addEventListener('keydown', e => {
   if(e.key === 'Escape') closeProject();
   if($('#projectModal')?.classList.contains('is-open') && e.key === 'ArrowRight') showImage(currentIndex + 1);
   if($('#projectModal')?.classList.contains('is-open') && e.key === 'ArrowLeft') showImage(currentIndex - 1);
+  if($('#projectModal')?.classList.contains('is-open') && e.key === 'Tab'){
+    const panel = $('.project-modal__panel');
+    const focusable = $$('button, [href], [tabindex]:not([tabindex="-1"])', panel).filter(el => el.getClientRects().length);
+    if(!focusable.length) return;
+    const first = focusable[0], last = focusable[focusable.length - 1];
+    if(!panel.contains(document.activeElement)){ e.preventDefault(); first.focus(); }
+    else if(e.shiftKey && document.activeElement === first){ e.preventDefault(); last.focus(); }
+    else if(!e.shiftKey && document.activeElement === last){ e.preventDefault(); first.focus(); }
+  }
 });
+// Gest przesunięcia zdjęcia w galerii (ekrany dotykowe).
+let galleryTouch = null;
+$('.gallery')?.addEventListener('touchstart', e => { galleryTouch = e.touches.length === 1 ? { x:e.touches[0].clientX, y:e.touches[0].clientY } : null; }, { passive:true });
+$('.gallery')?.addEventListener('touchend', e => {
+  if(!galleryTouch) return;
+  const dx = e.changedTouches[0].clientX - galleryTouch.x, dy = e.changedTouches[0].clientY - galleryTouch.y;
+  galleryTouch = null;
+  if(Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy) * 1.3) showImage(currentIndex + (dx < 0 ? 1 : -1));
+}, { passive:true });
 
 renderProjects();
 renderServices();
@@ -317,6 +344,7 @@ if (formNote && formStatus) {
 const projectsGrid = document.querySelector('#projectsGrid');
 const projectsNext = document.querySelector('#projectsNext');
 const projectsPrev = document.querySelector('#projectsPrev');
+const scrollMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 function projectStep(){
   const card = projectsGrid?.querySelector('.project-card');
   return card ? card.getBoundingClientRect().width + 1 : (projectsGrid?.clientWidth || 0) * .9;
@@ -331,12 +359,45 @@ function updateProjectArrows(){
 projectsNext?.addEventListener('click', () => {
   if(!projectsGrid) return;
   const nearEnd = projectsGrid.scrollLeft + projectsGrid.clientWidth >= projectsGrid.scrollWidth - 12;
-  projectsGrid.scrollTo({ left: nearEnd ? projectsGrid.scrollWidth : projectsGrid.scrollLeft + projectStep(), behavior: 'smooth' });
+  projectsGrid.scrollTo({ left: nearEnd ? projectsGrid.scrollWidth : projectsGrid.scrollLeft + projectStep(), behavior: scrollMotion() });
 });
 projectsPrev?.addEventListener('click', () => {
   if(!projectsGrid) return;
-  projectsGrid.scrollTo({ left: Math.max(0, projectsGrid.scrollLeft - projectStep()), behavior: 'smooth' });
+  projectsGrid.scrollTo({ left: Math.max(0, projectsGrid.scrollLeft - projectStep()), behavior: scrollMotion() });
 });
 projectsGrid?.addEventListener('scroll', updateProjectArrows, { passive:true });
 window.addEventListener('resize', updateProjectArrows);
 setTimeout(updateProjectArrows, 120);
+
+// Mobilny skrót „Umów konsultację” (≤760 px): widoczny tylko przy przewijaniu w górę, poza hero i sekcją Kontakt;
+// ukryty przy otwartym menu, galerii, podglądzie usługi, banerze cookies i podczas wpisywania w formularzu.
+(() => {
+  const cta = $('.mobile-cta');
+  const hero = $('#start');
+  const contact = $('#kontakt');
+  if(!cta || !hero || !contact || !('IntersectionObserver' in window)) return;
+  const mobile = window.matchMedia('(max-width:760px)');
+  let heroVisible = true, contactVisible = false, scrollingDown = false, lastY = window.scrollY;
+  const update = () => {
+    const banner = $('#cookieConsent');
+    const typing = !!document.activeElement?.closest?.('input, select, textarea');
+    const blocked = !mobile.matches || heroVisible || contactVisible || scrollingDown || typing ||
+      document.body.classList.contains('nav-open') || document.body.classList.contains('service-preview-open') ||
+      document.body.classList.contains('gallery-open') || (banner && !banner.hidden);
+    cta.classList.toggle('is-visible', !blocked);
+  };
+  new IntersectionObserver(([entry]) => { heroVisible = entry.isIntersecting; update(); }, { rootMargin:'0px 0px -40% 0px' }).observe(hero);
+  new IntersectionObserver(([entry]) => { contactVisible = entry.isIntersecting; update(); }).observe(contact);
+  window.addEventListener('scroll', () => {
+    const y = window.scrollY;
+    if(Math.abs(y - lastY) < 8) return;
+    scrollingDown = y > lastY; lastY = y; update();
+  }, { passive:true });
+  document.addEventListener('focusin', update);
+  document.addEventListener('focusout', () => setTimeout(update, 60));
+  mobile.addEventListener?.('change', update);
+  const watch = new MutationObserver(update);
+  watch.observe(document.body, { attributes:true, attributeFilter:['class'] });
+  if($('#cookieConsent')) watch.observe($('#cookieConsent'), { attributes:true, attributeFilter:['hidden'] });
+  update();
+})();

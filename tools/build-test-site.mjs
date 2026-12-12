@@ -5,7 +5,8 @@
 //   - brak analytics.js (żadnego ruchu w produkcyjnym GA4) i przycisku „Ustawienia cookies”,
 //   - formularz nie wysyła danych (komunikat testowy w #formNote),
 //   - tylko pliki strony (bez send.php, dokumentacji, narzędzi, konfiguracji serwera server/),
-//   - 404.html ze ścieżkami przepisanymi na bazę repozytorium Pages (--base).
+//   - 404.html ze ścieżkami przepisanymi na bazę repozytorium Pages (--base),
+//   - bez obrazu Open Graph (assets/og/) i odwołań do niego — prawa do kadru zdjęcia do potwierdzenia (TASK-009).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -25,7 +26,8 @@ const copy = (from, to = from, filter = () => true) => {
 
 copy('scripts', 'scripts', file => file !== 'scripts/analytics.js');
 copy('styles');
-copy('assets');
+// assets/og/ (kadr zdjęcia do Open Graph) nie trafia do publicznych artefaktów do czasu potwierdzenia praw.
+copy('assets', 'assets', file => file !== 'assets/og' && !file.startsWith('assets/og/'));
 copy('tools/test-env', 'test-env');
 
 let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
@@ -61,6 +63,13 @@ replaceOnce(
   '$1  <script src="test-env/test-mode.js" defer></script>$1</body>',
   'skrypt trybu testowego'
 );
+
+// Open Graph bez obrazu: usuń og:image* (5 znaczników), duża karta Twittera → zwykła, JSON-LD bez "image".
+const ogImageTags = html.match(/[ \t]*<meta property="og:image(?::[a-z]+)?" content="[^"]*" \/>\r?\n/g) || [];
+if(ogImageTags.length !== 5) throw new Error(`Transformacja "Open Graph bez obrazu": oczekiwano 5 znaczników og:image*, znaleziono ${ogImageTags.length}`);
+ogImageTags.forEach(tag => { html = html.replace(tag, ''); });
+replaceOnce('<meta name="twitter:card" content="summary_large_image" />', '<meta name="twitter:card" content="summary" />', 'karta Twittera bez dużego obrazu');
+replaceOnce(/[ \t]*"image": "https:\/\/lnwnetrza\.pl\/assets\/og\/[^"]*",\r?\n/, '', 'JSON-LD bez obrazu Open Graph');
 
 fs.writeFileSync(path.join(out, 'index.html'), html, 'utf8');
 
