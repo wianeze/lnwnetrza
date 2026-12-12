@@ -8,6 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 
 const args = process.argv.slice(2);
 const artifactIndex = args.indexOf('--artifact');
@@ -247,6 +248,45 @@ if(fontFaceFamilies.size && !existsExact('assets/fonts/README.txt')) warn('Fonty
 if(/class=["']studio__photo[^"']*["'][^>]*>\s*<img\b/i.test(html)) fail('Wydajność: ukryty <img> w .studio__photo wrócił — zdjęcie jest tłem CSS, a <img> wymusza wczesne pobranie');
 // Podglądy usług: duże zdjęcia tylko przez data-src (ładowane przy interakcji w main.js).
 if(/service-row__preview[\s\S]{0,400}?<img\s+src=/.test(mainJs)) fail('Wydajność: zdjęcia podglądów usług mają src w szablonie — powinny mieć data-src (ładowanie przy interakcji)');
+
+// 6. Strona 404, wersjonowanie zasobów i szablon konfiguracji serwera (TASK-008)
+if(!existsExact('404.html')) fail('Brak 404.html (własna strona błędu: LH.pl ErrorDocument, GitHub Pages 404.html)');
+else {
+  const page = fs.readFileSync(path.join(root, '404.html'), 'utf8');
+  if(!/<html[^>]*\slang=["']pl["']/i.test(page)) fail('404.html: brak lang="pl"');
+  if(!/<meta\s+name=["']robots["'][^>]*noindex/i.test(page)) fail('404.html: brak noindex');
+  if(/<script\b|<iframe\b|https?:\/\/(?!lnwnetrza\.pl)/i.test(page)) fail('404.html: niedozwolone skrypty lub zasoby zewnętrzne (strona ma być bez zależności)');
+  const refs404 = [...page.matchAll(/\s(?:href|src)=["']([^"']+)["']/gi), ...page.matchAll(/url\(\s*['"]?([^'")]+)['"]?\s*\)/gi)].map(m => m[1]);
+  // LH.pl: ścieżki od "/"; artefakt Pages: od "/<repo>/" (przepisane w build-test-site.mjs).
+  const prefix = isArtifact ? (refs404.find(r => /^\/[^/]+\//.test(r)) || '').match(/^\/[^/]+\//)?.[0] : '/';
+  if(isArtifact && (!prefix || refs404.some(r => r === '/' || r.startsWith('/#') || r.startsWith('/assets/')))) fail('404.html (artefakt): ścieżki nie zostały przepisane na bazę repozytorium Pages');
+  for(const needed of ['', '#realizacje', '#kontakt']){
+    if(prefix && !refs404.includes(prefix + needed)) fail(`404.html: brak linku ${prefix + needed}`);
+  }
+  for(const ref of refs404){
+    if(!prefix || !ref.startsWith(prefix) || ref.startsWith('//')) { if(isLocal(ref)) fail(`404.html: ścieżka "${ref}" nie zaczyna się od ${prefix || '/'} — nie zadziała pod wielopoziomowym błędnym adresem`); continue; }
+    const local = cleanRef(ref.slice(prefix.length));
+    if(local && !existsExact(local)) fail(`404.html: brak pliku "${local}"`);
+  }
+}
+for(const match of html.matchAll(/<(?:link|script)\b[^>]*(?:href|src)=["']((?:styles|scripts)\/[^"']+)["']/gi)){
+  if(!/[?&]v=/.test(match[1])) fail(`Cache: ${match[1]} bez parametru ?v= (polityka cache CSS/JS opiera się na wersjonowaniu)`);
+}
+if(!isArtifact){
+  const conf = 'server/lhpl.htaccess';
+  if(!existsExact(conf)) fail(`Brak szablonu konfiguracji serwera ${conf}`);
+  else {
+    const c = fs.readFileSync(path.join(root, conf), 'utf8');
+    const active = c.split(/\r?\n/).filter(line => !/^\s*#/.test(line)).join('\n');
+    if(/preload|includeSubDomains/i.test(active)) fail(`${conf}: HSTS z preload/includeSubDomains wymaga potwierdzenia konfiguracji całej domeny`);
+    if(!/ErrorDocument\s+404\s+\/404\.html/.test(active)) fail(`${conf}: brak ErrorDocument 404 /404.html`);
+    if(!/RewriteRule \^ https:\/\/lnwnetrza\.pl%\{REQUEST_URI\} \[R=301,L,NE\]/.test(active)) fail(`${conf}: brak przekierowania 301 na https://lnwnetrza.pl z zachowaniem ścieżki`);
+    const inline = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map(m => `'sha256-${crypto.createHash('sha256').update(m[1], 'utf8').digest('base64')}'`);
+    const csp = (active.match(/Content-Security-Policy(?:-Report-Only)?\s+"([^"]+)"/) || [])[1] || '';
+    if(!csp) fail(`${conf}: brak nagłówka Content-Security-Policy(-Report-Only)`);
+    inline.forEach(hash => { if(csp && !csp.includes(hash)) fail(`${conf}: CSP nie zawiera skrótu ${hash} skryptu inline z index.html (zmieniono skrypt lub końce linii — zaktualizuj skrót)`); });
+  }
+} else if(existsExact('server')) fail('Artefakt testowy: zawiera katalog server/ (konfiguracja LH.pl nie należy do strony)');
 
 // 4. Rozdzielenie środowisk
 const hasNoindex = /<meta\s+name=["']robots["'][^>]*noindex/i.test(html);

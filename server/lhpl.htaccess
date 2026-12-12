@@ -1,0 +1,107 @@
+# =============================================================================
+# LN Wnętrza – konfiguracja serwera dla LH.pl (Apache) – SZABLON
+# Release 1.2 (TASK-008). Plik NIE jest aktywny pod tą nazwą.
+#
+# Wdrożenie ręczne: NIE nadpisuj istniejącego .htaccess na serwerze.
+# 1. Pobierz obecny /.htaccess z LH.pl (FTP) i zachowaj kopię.
+# 2. Wklej wybrane sekcje NA POCZĄTEK istniejącego pliku (LH.pl: reguły
+#    przetwarzane od góry, przekierowania mają być pierwsze).
+# 3. Wdrażaj etapami (A → B → C → D), po każdym etapie testy z instrukcji.
+# Każda sekcja jest w <IfModule>: brak modułu = sekcja pominięta, a nie błąd 500.
+# Po wdrożeniu sprawdź nagłówki – pominięta sekcja nie da żadnego komunikatu.
+# =============================================================================
+
+
+# --- ETAP A: przekierowania na https://lnwnetrza.pl/ + strona 404 ------------
+# Jeden skok z każdego wariantu (http://, http://www., https://www.).
+# Ścieżka i parametry (?utm_*, ?form=…) są zachowane: mod_rewrite dokleja
+# oryginalny query string, gdy cel go nie zawiera; NE = bez ponownego kodowania.
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # A1. Formularz (POST) wysłany z http:// lub www → 308 zachowuje metodę i treść,
+  #     więc zapytanie nie ginie. Dane przesłane już przez http NIE są tym
+  #     chronione – chroni dopiero HTTPS na stronie z formularzem + HSTS.
+  RewriteCond %{REQUEST_METHOD} =POST
+  RewriteCond %{HTTP_HOST} ^www\.lnwnetrza\.pl$ [NC,OR]
+  RewriteCond %{HTTPS} !=on
+  RewriteRule ^ https://lnwnetrza.pl%{REQUEST_URI} [R=308,L,NE]
+
+  # A2. www → kanoniczny adres (od razu https).
+  RewriteCond %{HTTP_HOST} ^www\.lnwnetrza\.pl$ [NC]
+  RewriteRule ^ https://lnwnetrza.pl%{REQUEST_URI} [R=301,L,NE]
+
+  # A3. http → https (warunek jak w dokumentacji LH.pl). Drugi warunek chroni
+  #     przed pętlą, gdyby TLS był kończony na serwerze pośredniczącym.
+  RewriteCond %{HTTPS} !=on
+  RewriteCond %{HTTP:X-Forwarded-Proto} !=https
+  RewriteRule ^ https://lnwnetrza.pl%{REQUEST_URI} [R=301,L,NE]
+</IfModule>
+
+# Własna strona błędu 404 (ścieżka od katalogu głównego domeny).
+ErrorDocument 404 /404.html
+
+
+# --- ETAP B: nagłówki bezpieczeństwa ----------------------------------------
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Permissions-Policy "accelerometer=(), camera=(), geolocation=(), gyroscope=(), magnetometer=(), microphone=(), payment=(), usb=(), browsing-topics=()"
+
+  # HSTS – wyłącznie po potwierdzeniu, że HTTPS i przekierowania działają.
+  # Bez includeSubDomains i bez preload. Zwiększaj stopniowo:
+  # 300 (test) → 86400 (1 dzień) → 2592000 (30 dni) → 31536000 (1 rok).
+  # Przeglądarki ignorują ten nagłówek na http://.
+  Header always set Strict-Transport-Security "max-age=300"
+</IfModule>
+
+
+# --- ETAP C: Content-Security-Policy w trybie RAPORTOWANIA ------------------
+# Report-Only niczego nie blokuje – naruszenia widać w konsoli przeglądarki
+# (brak endpointu raportów). Przejście na egzekwowanie: zamień nazwę nagłówka na
+# Content-Security-Policy dopiero po testach z instrukcji.
+# 'sha256-…' = skrypt Consent Mode w <head> index.html. Każda zmiana tego skryptu
+# (także końców linii) wymaga nowego skrótu – walidator to sprawdza.
+# style-src 'unsafe-inline': main.js wstawia atrybut style (metraż), 404.html ma <style>.
+<IfModule mod_headers.c>
+  Header always set Content-Security-Policy-Report-Only "default-src 'self'; script-src 'self' 'sha256-lh8ByesJlnCF/d1Gjzn+wmC1LEy3YN72UdclrQeAig4=' https://www.googletagmanager.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: https://*.google-analytics.com https://*.googletagmanager.com; font-src 'self'; connect-src 'self' https://*.google-analytics.com https://*.analytics.google.com https://*.googletagmanager.com; media-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
+</IfModule>
+
+
+# --- ETAP D: cache przeglądarki ---------------------------------------------
+# LH.pl już kompresuje gzip i wysyła ETag/Last-Modified – tu tylko Cache-Control.
+<IfModule mod_mime.c>
+  AddType font/woff2 .woff2
+  AddCharset UTF-8 .html .css .js .txt .xml
+</IfModule>
+<IfModule mod_headers.c>
+  # HTML (index.html, 404.html): zawsze sprawdzaj aktualność (ETag) – nowe ?v= od razu.
+  <FilesMatch "\.html?$">
+    Header always set Cache-Control "no-cache"
+  </FilesMatch>
+  # Formularz: nic nie zapisuj w cache.
+  <FilesMatch "\.php$">
+    Header always set Cache-Control "no-store"
+  </FilesMatch>
+  # CSS/JS: z ?v= (podbijane przy każdej zmianie) 30 dni, bez ?v= 1 godzina.
+  <FilesMatch "\.(css|js)$">
+    <If "%{QUERY_STRING} =~ /(^|&)v=/">
+      Header set Cache-Control "public, max-age=2592000"
+    </If>
+    <Else>
+      Header set Cache-Control "public, max-age=3600"
+    </Else>
+  </FilesMatch>
+  # Fonty: nazwy plików się nie zmieniają (nowy font = nowa nazwa) – 1 rok.
+  <FilesMatch "\.woff2$">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </FilesMatch>
+  # Obrazy: podmiana pod tą samą nazwą (np. cover.webp) widoczna najpóźniej po 1 dniu.
+  <FilesMatch "\.(webp|jpe?g|png|gif|svg|ico|avif|mp4)$">
+    Header set Cache-Control "public, max-age=86400"
+  </FilesMatch>
+  <FilesMatch "\.(xml|txt)$">
+    Header set Cache-Control "public, max-age=3600"
+  </FilesMatch>
+</IfModule>

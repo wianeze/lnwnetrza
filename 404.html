@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="pl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex" />
+  <title>Nie znaleziono strony (404) | LN Wnętrza</title>
+  <meta name="theme-color" content="#090b0b" />
+  <!-- Strona błędu 404. Bez skryptów i zewnętrznych zasobów. Ścieżki od katalogu
+       głównego (/), bo LH.pl pokazuje ją pod dowolnym błędnym adresem, także
+       wielopoziomowym. Na GitHub Pages ścieżki przepisuje tools/build-test-site.mjs. -->
+  <style>
+    @font-face{font-family:'Playfair Display';font-style:normal;font-weight:500 700;font-display:swap;src:url(/assets/fonts/playfair-display-latin-ext.woff2) format('woff2');unicode-range:U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF}
+    @font-face{font-family:'Playfair Display';font-style:normal;font-weight:500 700;font-display:swap;src:url(/assets/fonts/playfair-display-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+    @font-face{font-family:'Manrope';font-style:normal;font-weight:200 300;font-display:swap;src:url(/assets/fonts/manrope-pl.woff2) format('woff2');unicode-range:U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C}
+    @font-face{font-family:'Manrope';font-style:normal;font-weight:200 300;font-display:swap;src:url(/assets/fonts/manrope-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+    @font-face{font-family:'Inter';font-style:normal;font-weight:300 700;font-display:swap;src:url(/assets/fonts/inter-pl.woff2) format('woff2');unicode-range:U+0104-0107, U+0118-0119, U+0141-0144, U+015A-015B, U+0179-017C}
+    @font-face{font-family:'Inter';font-style:normal;font-weight:300 700;font-display:swap;src:url(/assets/fonts/inter-latin.woff2) format('woff2');unicode-range:U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD}
+    *,*::before,*::after{box-sizing:border-box}
+    html,body{height:100%}
+    body{margin:0;min-height:100svh;display:flex;flex-direction:column;background:#080a0a;color:#fff;font-family:'Inter',system-ui,sans-serif;font-size:16px;line-height:1.55;-webkit-font-smoothing:antialiased}
+    a{color:inherit;text-decoration:none}
+    .bar{display:flex;align-items:center;gap:16px;padding:22px clamp(20px,5vw,56px);border-bottom:1px solid rgba(255,255,255,.08)}
+    .bar img{width:52px;height:52px;object-fit:contain;display:block}
+    .bar span{font-family:'Manrope','Inter',sans-serif;font-weight:200;font-size:15px;letter-spacing:.04em;color:rgba(255,255,255,.86)}
+    main{flex:1;display:flex;align-items:center;padding:clamp(56px,10vh,120px) clamp(20px,7vw,112px)}
+    .box{max-width:680px}
+    .eyebrow{margin:0;font-size:11px;text-transform:uppercase;letter-spacing:.22em;color:#c8aa7b;font-weight:600}
+    .code{display:block;margin:26px 0 0;font-family:'Playfair Display',Georgia,serif;font-weight:500;font-size:clamp(84px,14vw,168px);line-height:.9;letter-spacing:-.04em;color:rgba(200,170,123,.22)}
+    h1{margin:14px 0 0;font-family:'Playfair Display',Georgia,serif;font-weight:600;font-size:clamp(40px,5.6vw,72px);line-height:.98;letter-spacing:-.045em}
+    p.lead{margin:26px 0 0;max-width:500px;font-family:'Manrope','Inter',sans-serif;font-weight:300;font-size:17px;color:rgba(255,255,255,.74)}
+    .line{width:64px;height:1px;margin:38px 0 0;background:#c8aa7b;opacity:.7}
+    .actions{display:flex;flex-wrap:wrap;gap:16px;margin-top:38px}
+    .button{display:inline-flex;align-items:center;justify-content:center;min-height:54px;padding:0 28px;border:1px solid rgba(255,255,255,.28);text-transform:uppercase;letter-spacing:.14em;font-size:11px;font-weight:600;transition:transform .25s cubic-bezier(.2,.8,.2,1),border-color .25s}
+    .button:hover{transform:translateY(-3px);border-color:rgba(255,255,255,.6)}
+    .button:focus-visible{outline:1px solid #c8aa7b;outline-offset:4px}
+    .button--primary{background:#f3efe8;color:#1c1815;border-color:#f3efe8}
+    .button--primary:hover{border-color:#f3efe8}
+    footer{padding:22px clamp(20px,5vw,56px);border-top:1px solid rgba(255,255,255,.08);font-size:12px;letter-spacing:.08em;color:rgba(255,255,255,.5)}
+    @media (max-width:520px){.actions{flex-direction:column}.button{width:100%}}
+    @media (prefers-reduced-motion:reduce){.button{transition:none}.button:hover{transform:none}}
+  </style>
+</head>
+<body>
+  <header class="bar">
+    <a href="/" aria-label="LN Wnętrza – strona główna"><img src="/assets/NOWE%20ASSETY/transparent-logo.png" alt="LN Architektura i Wnętrza" width="320" height="320"></a>
+    <span aria-hidden="true">architektura &amp; wnętrza</span>
+  </header>
+  <main>
+    <div class="box">
+      <p class="eyebrow">Błąd 404</p>
+      <span class="code" aria-hidden="true">404</span>
+      <h1>Nie znaleźliśmy tej strony.</h1>
+      <p class="lead">Adres mógł się zmienić albo zawierać literówkę. Wróć na stronę główną lub zobacz nasze realizacje.</p>
+      <div class="line" aria-hidden="true"></div>
+      <nav class="actions" aria-label="Przejdź dalej">
+        <a class="button button--primary" href="/">Strona główna</a>
+        <a class="button" href="/#realizacje">Realizacje</a>
+        <a class="button" href="/#kontakt">Kontakt</a>
+      </nav>
+    </div>
+  </main>
+  <footer>LN Architektura &amp; Wnętrza · Wrocław</footer>
+</body>
+</html>

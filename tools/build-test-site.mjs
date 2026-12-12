@@ -4,7 +4,8 @@
 //   - noindex (strona testowa nie trafia do wyszukiwarek),
 //   - brak analytics.js (żadnego ruchu w produkcyjnym GA4) i przycisku „Ustawienia cookies”,
 //   - formularz nie wysyła danych (komunikat testowy w #formNote),
-//   - tylko pliki strony (bez send.php, dokumentacji, narzędzi).
+//   - tylko pliki strony (bez send.php, dokumentacji, narzędzi, konfiguracji serwera server/),
+//   - 404.html ze ścieżkami przepisanymi na bazę repozytorium Pages (--base).
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -62,4 +63,19 @@ replaceOnce(
 );
 
 fs.writeFileSync(path.join(out, 'index.html'), html, 'utf8');
-console.log(`✓ Artefakt testowy zbudowany: ${path.relative(root, out)}/`);
+
+// Strona 404: na LH.pl ścieżki od "/" (działa pod dowolnie głębokim błędnym adresem);
+// GitHub Pages serwuje projekt pod /<repo>/, więc przepisujemy "/" na bazę repozytorium.
+// Baza: --base lnwnetrza-preview (nazwa repo; także /lnwnetrza-preview/) albo zmienna PAGES_BASE;
+// domyślnie /lnwnetrza/. Sama nazwa jest odporna na konwersję ścieżek w Git Bash na Windows.
+const baseArg = process.argv.indexOf('--base');
+const baseRaw = (baseArg !== -1 ? process.argv[baseArg + 1] : process.env.PAGES_BASE) || 'lnwnetrza';
+const base = `/${String(baseRaw).replace(/^\/+|\/+$/g, '')}/`;
+if(!/^\/[a-z0-9._-]+\/$/i.test(base)) throw new Error(`Nieprawidłowa baza ścieżek: "${base}" (oczekiwano np. /lnwnetrza/)`);
+if(fs.existsSync(path.join(root, '404.html'))){
+  const page = fs.readFileSync(path.join(root, '404.html'), 'utf8')
+    .replace(/(\s(?:href|src)=")\/(?!\/)/g, `$1${base}`)
+    .replace(/url\(\/(?!\/)/g, `url(${base}`);
+  fs.writeFileSync(path.join(out, '404.html'), page, 'utf8');
+}
+console.log(`✓ Artefakt testowy zbudowany: ${path.relative(root, out)}/ (baza 404: ${base})`);
