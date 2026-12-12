@@ -212,6 +212,42 @@ if(!isArtifact){
   }
 }
 
+// 5. Fonty lokalne i ładowanie zasobów (TASK-007B)
+if(/fonts\.(?:googleapis|gstatic)\.com/.test(html)) fail('Fonty: index.html odwołuje się do Google Fonts — fonty są hostowane lokalnie w assets/fonts/');
+const FONT_LICENSES = { 'Inter':'assets/fonts/OFL-Inter.txt', 'Manrope':'assets/fonts/OFL-Manrope.txt', 'Playfair Display':'assets/fonts/OFL-PlayfairDisplay.txt' };
+const fontFaceFamilies = new Set();
+const usedFamilies = new Set();
+listFiles(path.join(root, 'styles'), file => file.endsWith('.css')).forEach(file => {
+  const css = fs.readFileSync(file, 'utf8');
+  for(const face of css.matchAll(/@font-face\s*\{([^}]*)\}/gi)){
+    const body = face[1];
+    const family = (body.match(/font-family:\s*['"]?([^;'"]+)['"]?/i) || [])[1];
+    const src = (body.match(/url\(\s*['"]?([^'")]+)['"]?\s*\)/i) || [])[1];
+    if(!family || !src){ fail(`Fonty: niepełna reguła @font-face w ${rel(file)}`); continue; }
+    fontFaceFamilies.add(family);
+    if(!/font-display:\s*swap/i.test(body)) fail(`Fonty: @font-face ${family} (${src}) bez font-display:swap`);
+    if(!isLocal(src) || !/\.woff2$/i.test(src)) fail(`Fonty: @font-face ${family} musi wskazywać lokalny plik WOFF2 (jest: ${src})`);
+    else {
+      const local = path.relative(root, path.resolve(path.dirname(file), cleanRef(src))).split(path.sep).join('/');
+      if(existsExact(local) && fs.readFileSync(path.join(root, local)).subarray(0, 4).toString('latin1') !== 'wOF2') fail(`Fonty: ${local} nie jest poprawnym plikiem WOFF2`);
+    }
+  }
+  for(const m of css.matchAll(/font-family:\s*['"]([^'"]+)['"]/gi)) usedFamilies.add(m[1]);
+  for(const m of css.matchAll(/--font-[a-z-]+:\s*['"]([^'"]+)['"]/gi)) usedFamilies.add(m[1]);
+});
+for(const family of usedFamilies){
+  if(family in FONT_LICENSES && !fontFaceFamilies.has(family)) fail(`Fonty: krój "${family}" jest używany w CSS, ale nie ma lokalnej reguły @font-face`);
+}
+for(const family of fontFaceFamilies){
+  if(!(family in FONT_LICENSES)) fail(`Fonty: brak przypisanego pliku licencji dla kroju "${family}" (uzupełnij FONT_LICENSES)`);
+  else if(!existsExact(FONT_LICENSES[family])) fail(`Fonty: brak pliku licencji ${FONT_LICENSES[family]} (OFL wymaga dołączenia licencji)`);
+}
+if(fontFaceFamilies.size && !existsExact('assets/fonts/README.txt')) warn('Fonty: brak assets/fonts/README.txt (źródło i zakres modyfikacji plików)');
+// Zdjęcie sekcji O pracowni jest tłem CSS; ukryty <img> pobierał je przed arkuszem stylów (TASK-007B).
+if(/class=["']studio__photo[^"']*["'][^>]*>\s*<img\b/i.test(html)) fail('Wydajność: ukryty <img> w .studio__photo wrócił — zdjęcie jest tłem CSS, a <img> wymusza wczesne pobranie');
+// Podglądy usług: duże zdjęcia tylko przez data-src (ładowane przy interakcji w main.js).
+if(/service-row__preview[\s\S]{0,400}?<img\s+src=/.test(mainJs)) fail('Wydajność: zdjęcia podglądów usług mają src w szablonie — powinny mieć data-src (ładowanie przy interakcji)');
+
 // 4. Rozdzielenie środowisk
 const hasNoindex = /<meta\s+name=["']robots["'][^>]*noindex/i.test(html);
 const hasAnalytics = /scripts\/analytics\.js/.test(html);

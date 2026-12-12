@@ -106,7 +106,7 @@ function renderServices(){
       </div>
       <aside class="service-row__preview" aria-hidden="true">
         <button class="service-row__previewClose" type="button" aria-label="Zamknij podgląd usługi">×</button>
-        <img src="${previewImages[index % previewImages.length]}" alt="" loading="lazy">
+        <img data-src="${previewImages[index % previewImages.length]}" alt="" decoding="async">
         <div class="service-row__previewCopy">
           <span>Usługa ${item[0]}</span>
           <strong>${item[1]}</strong>
@@ -120,6 +120,23 @@ function renderServices(){
   let activePreviewParent = null;
   let activePreviewNextSibling = null;
   const root = document.documentElement;
+  // Duże zdjęcia podglądów ładują się dopiero przy zamiarze otwarcia (najechanie, dotyk, fokus, klik),
+  // a na desktopie z myszką – gdy lista usług zbliża się do ekranu, żeby podgląd na hover był od razu gotowy.
+  const previewImgs = rows.map(row => row.querySelector('.service-row__preview img'));
+  const loadPreviewImage = row => {
+    const img = previewImgs[rows.indexOf(row)];
+    if(!img || img.getAttribute('src') || !img.dataset.src) return;
+    img.addEventListener('load', () => img.classList.add('is-loaded'), { once:true });
+    img.src = img.dataset.src;
+  };
+  if(window.matchMedia('(min-width:1181px) and (hover:hover)').matches){
+    const previewPrefetch = new IntersectionObserver(entries => {
+      if(!entries.some(entry => entry.isIntersecting)) return;
+      previewPrefetch.disconnect();
+      rows.forEach(loadPreviewImage);
+    }, { rootMargin:'400px 0px' });
+    previewPrefetch.observe(wrap);
+  }
 
   const restoreActivePreview = () => {
     if(activePreview && activePreviewParent){
@@ -147,6 +164,7 @@ function renderServices(){
     const willOpen = !row.classList.contains('is-preview-open');
     closePreviews();
     if(!willOpen) return;
+    loadPreviewImage(row);
     row.classList.add('is-preview-open');
     row.setAttribute('aria-expanded', 'true');
     const preview = row.querySelector('.service-row__preview');
@@ -164,6 +182,7 @@ function renderServices(){
   };
   rows.forEach(row => {
     observer.observe(row);
+    ['pointerenter', 'pointerdown', 'focus'].forEach(type => row.addEventListener(type, () => loadPreviewImage(row), { passive:true }));
     row.addEventListener('click', event => {
       if(event.target.closest('.service-row__previewClose')) return;
       openPreview(row);
