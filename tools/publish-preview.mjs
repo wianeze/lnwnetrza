@@ -19,6 +19,7 @@ import path from 'node:path';
 
 const PREVIEW_REPO = 'https://github.com/wianeze/lnwnetrza-preview.git';
 const PREVIEW_URL = 'https://wianeze.github.io/lnwnetrza-preview/';
+const PAGES_BASE = 'lnwnetrza-preview'; // baza ścieżek 404.html (build-test-site.mjs --base); starsze buildy ignorują argument
 const NOREPLY = '22641716+wianeze@users.noreply.github.com';
 const args = process.argv.slice(2);
 const push = args.includes('--push');
@@ -49,7 +50,7 @@ git(['archive', '--format=tar', '-o', tarFile, sha]);
 // Na Windows systemowy bsdtar (GNU tar z Git Bash traktuje „C:” jak nazwę hosta).
 const systemTar = process.platform === 'win32' ? path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe') : 'tar';
 run(fs.existsSync(systemTar) ? systemTar : 'tar', ['-xf', tarFile, '-C', src]);
-run(process.execPath, ['tools/build-test-site.mjs'], { cwd:src, stdio:['ignore', 'inherit', 'inherit'] });
+run(process.execPath, ['tools/build-test-site.mjs', '--base', PAGES_BASE], { cwd:src, stdio:['ignore', 'inherit', 'inherit'], env:{ ...process.env, PAGES_BASE } });
 run(process.execPath, ['tools/validate-site.mjs', '--artifact', '_site'], { cwd:src, stdio:['ignore', 'inherit', 'inherit'] });
 const site = path.join(src, '_site');
 
@@ -62,6 +63,10 @@ const index = fs.readFileSync(path.join(site, 'index.html'), 'utf8');
 if(!/<meta name="robots" content="noindex/.test(index)) fail('Brak noindex w index.html artefaktu.');
 if(/googletagmanager|scripts\/analytics\.js/.test(index)) fail('Artefakt zawiera GA4.');
 if(/action="send\.php"/.test(index)) fail('Formularz artefaktu nadal wysyła do send.php.');
+if(files.includes('404.html')){
+  const page404 = fs.readFileSync(path.join(site, '404.html'), 'utf8');
+  if(/(?:href|src)="\/lnwnetrza\/|url\(\/lnwnetrza\//.test(page404) || !page404.includes(`/${PAGES_BASE}/`)) fail(`404.html nie używa bazy /${PAGES_BASE}/ (sprawdź --base w build-test-site.mjs).`);
+}
 console.log(`• Artefakt OK: ${files.length} plików (noindex, bez GA4, formularz zablokowany).`);
 
 // 4. Repozytorium Preview (klon poza projektem)
