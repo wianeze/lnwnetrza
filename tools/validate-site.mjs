@@ -128,6 +128,8 @@ projects.forEach((project, index) => {
   if(!Array.isArray(project.images) || !project.images.length) fail(`data.js: realizacja ${label} nie ma zdjęć`);
   addRef(project.cover, `data.js (${label})`);
   (project.images || []).forEach(image => addRef(image, `data.js (${label})`));
+  // Miniatury paska galerii (main.js: galleryThumbSrc) — assets/projects/<slug>/thumbs/<plik>
+  (project.images || []).forEach(image => addRef(image.replace(/\/([^/]+)$/, '/thumbs/$1'), `miniatura galerii (${label})`));
 });
 
 const mainJs = fs.readFileSync(path.join(root, 'scripts/main.js'), 'utf8');

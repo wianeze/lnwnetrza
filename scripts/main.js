@@ -206,14 +206,28 @@ function openProject(slug){
   $('#modalDesc').textContent = project.description || '';
   const thumbs = $('#galleryThumbs');
   thumbs.innerHTML = project.images.map((src, i) => `
-    <button type="button" data-index="${i}" aria-label="Pokaż zdjęcie ${i + 1}"><img src="${src}" alt=""></button>
+    <button type="button" data-index="${i}" aria-label="Pokaż zdjęcie ${i + 1}"><img src="${galleryThumbSrc(src)}" data-full="${src}" alt="" loading="lazy" decoding="async"></button>
   `).join('');
+  $$('#galleryThumbs img').forEach(thumb => thumb.addEventListener('error', () => { if(thumb.src !== thumb.dataset.full) thumb.src = thumb.dataset.full; }, { once:true }));
   $$('#galleryThumbs button').forEach(btn => btn.addEventListener('click', () => showImage(Number(btn.dataset.index))));
   $('#projectModal').classList.add('is-open');
   $('#projectModal').setAttribute('aria-hidden', 'false');
   document.body.style.overflow = 'hidden';
   showImage(0);
 }
+// Lekkie miniatury paska galerii (assets/projects/<slug>/thumbs/); pełne zdjęcie ładuje się dopiero przy wyświetleniu.
+function galleryThumbSrc(src){
+  return src.replace(/\/([^/]+)$/, '/thumbs/$1');
+}
+
+function preloadGalleryImage(index){
+  const images = currentProject?.images || [];
+  if(images.length < 2) return;
+  const next = new Image();
+  next.decoding = 'async';
+  next.src = images[(index + images.length) % images.length];
+}
+
 function galleryImageAlt(index, total){
   return `${currentProject?.title || 'Realizacja'} – zdjęcie ${index + 1} z ${total}`;
 }
@@ -243,6 +257,7 @@ function showImage(index){
     }, 420);
   }
   $$('#galleryThumbs button').forEach((btn, i) => btn.classList.toggle('is-active', i === nextIndex));
+  preloadGalleryImage(nextIndex + 1);
 }
 function closeProject(){
   $('#projectModal').classList.remove('is-open');
