@@ -35,6 +35,28 @@ function existsExact(relativePath){
   return fs.existsSync(dir);
 }
 
+// Wymiary obrazu JPEG/PNG/WebP bez zewnętrznych zależności.
+function imageSize(file){
+  const b = fs.readFileSync(file);
+  if(b[0] === 0x89 && b.toString('ascii', 1, 4) === 'PNG') return { width:b.readUInt32BE(16), height:b.readUInt32BE(20) };
+  if(b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP'){
+    const chunk = b.toString('ascii', 12, 16);
+    if(chunk === 'VP8X') return { width:1 + b.readUIntLE(24, 3), height:1 + b.readUIntLE(27, 3) };
+    if(chunk === 'VP8 ') return { width:b.readUInt16LE(26) & 0x3fff, height:b.readUInt16LE(28) & 0x3fff };
+    if(chunk === 'VP8L'){ const n = b.readUInt32LE(21); return { width:(n & 0x3fff) + 1, height:((n >> 14) & 0x3fff) + 1 }; }
+  }
+  if(b[0] === 0xff && b[1] === 0xd8){
+    let i = 2;
+    while(i < b.length){
+      if(b[i] !== 0xff){ i++; continue; }
+      const marker = b[i + 1];
+      if(marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) return { width:b.readUInt16BE(i + 7), height:b.readUInt16BE(i + 5) };
+      i += 2 + b.readUInt16BE(i + 2);
+    }
+  }
+  return null;
+}
+
 function listFiles(dir, filter){
   if(!fs.existsSync(dir)) return [];
   return fs.readdirSync(dir, { withFileTypes:true }).flatMap(entry => {
@@ -113,6 +135,79 @@ for(const match of mainJs.matchAll(/['"`](assets\/[^'"`$]+)['"`]/g)) addRef(matc
 
 for(const [ref, sources] of refs){
   if(!existsExact(ref)) fail(`Brak pliku "${ref}" (odwołanie w: ${[...sources].join(', ')})`);
+}
+
+// 3b. SEO: canonical, Open Graph, JSON-LD, teksty alternatywne, robots.txt, sitemap.xml
+const PROD_ORIGIN = 'https://lnwnetrza.pl';
+const PROD_URL = `${PROD_ORIGIN}/`;
+const metaContent = (attr, name) => {
+  const match = html.match(new RegExp(`<meta\\s+${attr}=["']${name.replace(/[:.]/g, '\\$&')}["']\\s+content=["']([^"']*)["']`, 'i'));
+  return match ? match[1] : null;
+};
+const titleMatch = html.match(/<title>([^<]+)<\/title>/i);
+if(!titleMatch) fail('SEO: brak <title>');
+else if(titleMatch[1].length > 65) warn(`SEO: <title> ma ${titleMatch[1].length} znaków (zalecane ≤ 60)`);
+const description = metaContent('name', 'description');
+if(!description) fail('SEO: brak meta description');
+else if(description.length > 160) warn(`SEO: meta description ma ${description.length} znaków (zalecane ≤ 160)`);
+const canonical = (html.match(/<link\s+rel=["']canonical["']\s+href=["']([^"']+)["']/i) || [])[1];
+if(canonical !== PROD_URL) fail(`SEO: canonical powinien wskazywać ${PROD_URL} (jest: ${canonical || 'brak'})`);
+['og:type', 'og:site_name', 'og:locale', 'og:url', 'og:title', 'og:description', 'og:image', 'og:image:width', 'og:image:height', 'og:image:alt'].forEach(key => {
+  if(!metaContent('property', key)) fail(`Open Graph: brak ${key}`);
+});
+if(metaContent('property', 'og:url') && metaContent('property', 'og:url') !== PROD_URL) fail('Open Graph: og:url musi być równy adresowi produkcyjnemu');
+const ogImage = metaContent('property', 'og:image');
+if(ogImage){
+  if(!ogImage.startsWith(`${PROD_ORIGIN}/`)) fail('Open Graph: og:image musi być bezwzględnym adresem https://lnwnetrza.pl/…');
+  else {
+    const local = decodeURIComponent(ogImage.slice(PROD_ORIGIN.length + 1));
+    if(!existsExact(local)) fail(`Open Graph: brak pliku obrazu ${local}`);
+    else {
+      const size = imageSize(path.join(root, local));
+      const w = metaContent('property', 'og:image:width'), h = metaContent('property', 'og:image:height');
+      if(!size) warn(`Open Graph: nie można odczytać wymiarów ${local}`);
+      else if(String(size.width) !== w || String(size.height) !== h) fail(`Open Graph: ${local} ma ${size.width}×${size.height}, a meta podaje ${w}×${h}`);
+      if(fs.statSync(path.join(root, local)).size > 300 * 1024) warn(`Open Graph: ${local} jest większy niż 300 KB`);
+    }
+  }
+}
+const ldBlocks = [...html.matchAll(/<script\s+type=["']application\/ld\+json["']>([\s\S]*?)<\/script>/gi)];
+if(!ldBlocks.length) fail('JSON-LD: brak danych strukturalnych');
+ldBlocks.forEach((block, index) => {
+  let data;
+  try { data = JSON.parse(block[1]); } catch(error){ fail(`JSON-LD #${index + 1}: niepoprawny JSON — ${error.message}`); return; }
+  if(data['@context'] !== 'https://schema.org') fail(`JSON-LD #${index + 1}: @context musi być https://schema.org`);
+  if(!data['@type']) fail(`JSON-LD #${index + 1}: brak @type`);
+  if(data.url && data.url !== PROD_URL) fail(`JSON-LD #${index + 1}: url musi być równy ${PROD_URL}`);
+  // Dane, których nie wolno dodawać bez potwierdzenia przez właścicielkę (CLAUDE.md: nie wymyślaj danych).
+  ['openingHours', 'openingHoursSpecification', 'geo', 'aggregateRating', 'review', 'priceRange', 'taxID', 'vatID', 'foundingDate'].forEach(key => {
+    if(key in data) fail(`JSON-LD #${index + 1}: pole "${key}" wymaga potwierdzonych danych — usuń lub potwierdź`);
+  });
+  if(data.image && String(data.image).startsWith(`${PROD_ORIGIN}/`) && !existsExact(decodeURIComponent(String(data.image).slice(PROD_ORIGIN.length + 1)))) fail('JSON-LD: brak pliku wskazanego w "image"');
+});
+for(const match of html.matchAll(/<img\b[^>]*>/gi)){
+  if(!/\salt=["'][^"']*["']/i.test(match[0])) fail(`Brak atrybutu alt: ${match[0].slice(0, 90)}`);
+}
+if(!isArtifact){
+  if(!existsExact('robots.txt')) fail('Brak robots.txt');
+  else {
+    const robots = fs.readFileSync(path.join(root, 'robots.txt'), 'utf8');
+    if(/^\s*Disallow:\s*\/\s*$/mi.test(robots)) fail('robots.txt blokuje całą stronę (Disallow: /)');
+    if(!robots.includes(`Sitemap: ${PROD_ORIGIN}/sitemap.xml`)) fail('robots.txt: brak wskazania Sitemap: https://lnwnetrza.pl/sitemap.xml');
+  }
+  if(!existsExact('sitemap.xml')) fail('Brak sitemap.xml');
+  else {
+    const sitemap = fs.readFileSync(path.join(root, 'sitemap.xml'), 'utf8');
+    if(!/^<\?xml[^>]*\?>\s*<urlset\s+xmlns=["']http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9["']>[\s\S]*<\/urlset>\s*$/.test(sitemap)) fail('sitemap.xml: niepoprawna struktura');
+    const locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    if(!locs.includes(PROD_URL)) fail('sitemap.xml: brak strony głównej');
+    locs.forEach(loc => {
+      if(!loc.startsWith(`${PROD_ORIGIN}/`)) fail(`sitemap.xml: adres spoza produkcji: ${loc}`);
+      if(loc.includes('#')) fail(`sitemap.xml: adres z kotwicą (#) nie jest osobną stroną: ${loc}`);
+      const local = loc.slice(PROD_ORIGIN.length + 1) || 'index.html';
+      if(!existsExact(local.endsWith('/') ? `${local}index.html` : local)) fail(`sitemap.xml: adres bez pliku w projekcie: ${loc}`);
+    });
+  }
 }
 
 // 4. Rozdzielenie środowisk

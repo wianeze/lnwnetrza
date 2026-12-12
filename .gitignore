@@ -68,3 +68,6 @@ desktop.ini
 
 # --- Artefakt testowy GitHub Pages (budowany lokalnie/w CI) ---
 /_site/
+
+# --- Dokumentacja prywatna (audyty, research, notatki) - nigdy do publicznego repo ---
+/docs/

@@ -64,12 +64,16 @@ function projectMeta(project){
   ].filter(Boolean).join(' · ');
 }
 
+function projectImageAlt(project){
+  return [`Realizacja ${project.title}`, project.location].filter(Boolean).join(', ');
+}
+
 function renderProjects(){
   const grid = $('#projectsGrid');
   if(!grid) return;
   grid.innerHTML = (site.projects || []).map(project => `
     <button class="project-card reveal" data-project="${project.slug}" aria-label="Otwórz realizację ${project.title}">
-      <img src="${project.cover}" alt="${project.title}" loading="lazy">
+      <img src="${project.cover}" alt="${projectImageAlt(project)}" loading="lazy">
       <span class="project-card__open">Otwórz galerię</span>
       <span class="project-card__content">
         <h3>${project.title}</h3>
@@ -202,7 +206,7 @@ function openProject(slug){
   $('#modalDesc').textContent = project.description || '';
   const thumbs = $('#galleryThumbs');
   thumbs.innerHTML = project.images.map((src, i) => `
-    <button type="button" data-index="${i}" aria-label="Pokaż zdjęcie ${i + 1}"><img src="${src}" alt="Miniatura ${i + 1}"></button>
+    <button type="button" data-index="${i}" aria-label="Pokaż zdjęcie ${i + 1}"><img src="${src}" alt=""></button>
   `).join('');
   $$('#galleryThumbs button').forEach(btn => btn.addEventListener('click', () => showImage(Number(btn.dataset.index))));
   $('#projectModal').classList.add('is-open');
@@ -210,6 +214,10 @@ function openProject(slug){
   document.body.style.overflow = 'hidden';
   showImage(0);
 }
+function galleryImageAlt(index, total){
+  return `${currentProject?.title || 'Realizacja'} – zdjęcie ${index + 1} z ${total}`;
+}
+
 function showImage(index){
   if(!currentProject) return;
   const images = currentProject.images || [];
@@ -220,6 +228,7 @@ function showImage(index){
   if(!img.src || img.src.endsWith('/')){
     currentIndex = nextIndex;
     img.src = images[currentIndex];
+    img.alt = galleryImageAlt(currentIndex, images.length);
   } else {
     img.classList.remove('is-animating-next','is-animating-prev');
     void img.offsetWidth;
@@ -227,6 +236,7 @@ function showImage(index){
     setTimeout(() => {
       currentIndex = nextIndex;
       img.src = images[currentIndex];
+      img.alt = galleryImageAlt(currentIndex, images.length);
     }, 110);
     setTimeout(() => {
       img.classList.remove('is-animating-next','is-animating-prev');
