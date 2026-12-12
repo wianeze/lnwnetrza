@@ -1,0 +1,61 @@
+# Środowisko testowe LN Wnętrza na GitHub Pages.
+# - push na "main" lub "staging": walidacja plików produkcyjnych (bez publikacji),
+# - push na "staging": dodatkowo budowa artefaktu testowego i publikacja na GitHub Pages.
+# Zmiany testowe (noindex, brak GA4, zablokowany formularz) istnieją tylko w artefakcie _site/.
+# Nic nie jest wdrażane na hosting produkcyjny (LH.pl) — to robi się ręcznie.
+name: Pages (test)
+
+on:
+  push:
+    branches: [main, staging]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pages-test
+  cancel-in-progress: true
+
+jobs:
+  validate-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Walidacja plików produkcyjnych (składnia JS, assety, rozdzielenie środowisk)
+        run: node tools/validate-site.mjs
+
+      - name: Budowa artefaktu testowego
+        if: github.ref == 'refs/heads/staging'
+        run: node tools/build-test-site.mjs
+
+      - name: Walidacja artefaktu testowego (noindex, brak GA4, zablokowany formularz)
+        if: github.ref == 'refs/heads/staging'
+        run: node tools/validate-site.mjs --artifact _site
+
+      - uses: actions/configure-pages@v5
+        if: github.ref == 'refs/heads/staging'
+
+      - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/staging'
+        with:
+          path: _site
+
+  deploy:
+    if: github.ref == 'refs/heads/staging'
+    needs: validate-and-build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

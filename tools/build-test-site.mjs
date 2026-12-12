@@ -1,0 +1,60 @@
+#!/usr/bin/env node
+// Buduje artefakt testowy GitHub Pages w katalogu _site/.
+// Pliki źródłowe (wdrażane na LH.pl) NIE są modyfikowane — zmiany testowe istnieją tylko w _site/:
+//   - noindex (strona testowa nie trafia do wyszukiwarek),
+//   - brak analytics.js (żadnego ruchu w produkcyjnym GA4),
+//   - formularz nie wysyła danych (komunikat testowy w #formNote),
+//   - tylko pliki strony (bez send.php, dokumentacji, narzędzi).
+import fs from 'node:fs';
+import path from 'node:path';
+
+const root = path.resolve('.');
+const out = path.resolve('_site');
+
+if(!out.startsWith(root + path.sep)) throw new Error('Nieprawidłowy katalog wyjściowy');
+fs.rmSync(out, { recursive:true, force:true });
+fs.mkdirSync(out, { recursive:true });
+
+const copy = (from, to = from, filter = () => true) => {
+  fs.cpSync(path.join(root, from), path.join(out, to), {
+    recursive:true,
+    filter: source => filter(path.relative(root, source).split(path.sep).join('/'))
+  });
+};
+
+copy('scripts', 'scripts', file => file !== 'scripts/analytics.js');
+copy('styles');
+copy('assets');
+copy('tools/test-env', 'test-env');
+
+let html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+
+const replaceOnce = (pattern, replacement, label) => {
+  const matches = typeof pattern === 'string' ? html.split(pattern).length - 1 : (html.match(new RegExp(pattern.source, pattern.flags.replace('g', '') + 'g')) || []).length;
+  if(matches !== 1) throw new Error(`Transformacja "${label}": oczekiwano 1 dopasowania, znaleziono ${matches}`);
+  html = html.replace(pattern, replacement);
+};
+
+replaceOnce(
+  /(<meta name="viewport"[^>]*>)(\r?\n)/,
+  '$1$2  <meta name="robots" content="noindex, nofollow, noarchive" />$2',
+  'noindex'
+);
+replaceOnce(
+  /[ \t]*<script src="scripts\/analytics\.js[^"]*"[^>]*><\/script>\r?\n/,
+  '',
+  'usunięcie GA4'
+);
+replaceOnce(
+  'id="contactForm" action="send.php"',
+  'id="contactForm" action="#" data-test-env="form-disabled"',
+  'blokada formularza'
+);
+replaceOnce(
+  /(\r?\n)<\/body>/,
+  '$1  <script src="test-env/test-mode.js" defer></script>$1</body>',
+  'skrypt trybu testowego'
+);
+
+fs.writeFileSync(path.join(out, 'index.html'), html, 'utf8');
+console.log(`✓ Artefakt testowy zbudowany: ${path.relative(root, out)}/`);
