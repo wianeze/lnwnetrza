@@ -1,6 +1,8 @@
 const site = window.LN_SITE || {};
 const $ = (s, root = document) => root.querySelector(s);
 const $$ = (s, root = document) => [...root.querySelectorAll(s)];
+// Zdarzenia dla analityki: main.js nie zależy od GA4 – analytics.js wysyła je tylko po zgodzie i tylko z listy dozwolonych.
+const track = (name, params = {}) => document.dispatchEvent(new CustomEvent('ln:track', { detail:{ name, params } }));
 
 function setScrollProgress(){
   const max = document.documentElement.scrollHeight - window.innerHeight;
@@ -160,11 +162,21 @@ function renderServices(){
     restoreActivePreview();
     document.body.classList.remove('service-preview-open');
   };
-  const openPreview = row => {
-    if(!window.matchMedia('(max-width:1180px)').matches) return;
+  // Świadome zainteresowanie usługą: otwarcie podglądu dotykiem/klawiaturą lub klik na desktopie (samo najechanie się nie liczy); raz na usługę.
+  const trackedServices = new Set();
+  const trackService = (row, interaction) => {
+    const index = rows.indexOf(row);
+    const item = (site.services || [])[index];
+    if(!item || trackedServices.has(index)) return;
+    trackedServices.add(index);
+    track('select_content', { content_type:'service', content_id:`service_${index + 1}`, content_name:item[1], interaction });
+  };
+  const openPreview = (row, interaction = 'click') => {
+    if(!window.matchMedia('(max-width:1180px)').matches){ trackService(row, interaction); return; }
     const willOpen = !row.classList.contains('is-preview-open');
     closePreviews();
     if(!willOpen) return;
+    trackService(row, interaction);
     loadPreviewImage(row);
     row.classList.add('is-preview-open');
     row.setAttribute('aria-expanded', 'true');
@@ -186,12 +198,12 @@ function renderServices(){
     ['pointerenter', 'pointerdown', 'focus'].forEach(type => row.addEventListener(type, () => loadPreviewImage(row), { passive:true }));
     row.addEventListener('click', event => {
       if(event.target.closest('.service-row__previewClose')) return;
-      openPreview(row);
+      openPreview(row, event.pointerType === 'touch' ? 'tap' : 'click');
     });
     row.addEventListener('keydown', event => {
       if(event.key === 'Enter' || event.key === ' '){
         event.preventDefault();
-        openPreview(row);
+        openPreview(row, 'keyboard');
       }
     });
     row.querySelector('.service-row__previewClose')?.addEventListener('click', event => {
@@ -220,6 +232,8 @@ let currentIndex = 0;
 function openProject(slug){
   const project = (site.projects || []).find(p => p.slug === slug);
   if(!project) return;
+  // Zainteresowanie realizacją = otwarcie galerii (przesunięcia zdjęć nie są mierzone). Konwersja to wyłącznie generate_lead.
+  track('select_content', { content_type:'project', content_id:project.slug, content_name:project.title, interaction:'open' });
   currentProject = project;
   currentIndex = 0;
   $('#modalTitle').textContent = project.title;

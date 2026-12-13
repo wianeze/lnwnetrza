@@ -302,6 +302,15 @@ const mobileCta = html.match(/<a class="mobile-cta" href="#([^"]+)"/);
 if(mobileCta && !new RegExp(`id="${mobileCta[1]}"`).test(html)) fail(`UX: mobilny skrót do kontaktu wskazuje nieistniejącą kotwicę #${mobileCta[1]}`);
 if(!/id="projectModal"[^>]*role="dialog"[^>]*aria-modal="true"/.test(html)) fail('Dostępność: galeria musi być oknem dialogowym (role="dialog", aria-modal="true")');
 
+// 7. Pomiar zdarzeń (TASK-010): przyciski konsultacji rozróżnione miejscem; brak własnych form_* (dublowałyby automatyczny pomiar GA4).
+for(const location of ['hero', 'topbar', 'mobile_sticky']){
+  if(!new RegExp(`href="#kontakt" data-analytics-cta="${location}"`).test(html)) fail(`Analityka: brak przycisku konsultacji z data-analytics-cta="${location}"`);
+}
+if(!isArtifact){
+  const analyticsJs = fs.readFileSync(path.join(root, 'scripts/analytics.js'), 'utf8');
+  if(/sendEvent\(\s*['"]form_/.test(analyticsJs) || /ALLOWED_SITE_EVENTS = new Set\(\[[^\]]*form_/.test(analyticsJs)) fail('Analityka: własne zdarzenia form_* dublowałyby automatyczny pomiar GA4 — konwersja tylko generate_lead');
+}
+
 // 4. Rozdzielenie środowisk
 const hasNoindex = /<meta\s+name=["']robots["'][^>]*noindex/i.test(html);
 const hasAnalytics = /scripts\/analytics\.js/.test(html);

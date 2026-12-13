@@ -156,6 +156,17 @@
       const href = link.getAttribute('href') || '';
       const absoluteUrl = link.href;
 
+      // Przyciski konsultacji: miejsce kliknięcia rozróżnia hero, pasek górny i mobilny przycisk przyklejony.
+      const ctaLocation = link.dataset.analyticsCta;
+      if (ctaLocation) {
+        sendEvent('cta_click', {
+          cta_name: link.dataset.analyticsCtaName || 'umow_konsultacje',
+          cta_location: ctaLocation,
+          link_url: absoluteUrl
+        });
+        return;
+      }
+
       if (href.startsWith('tel:')) {
         sendEvent('click_phone', { link_type: 'phone' });
         return;
@@ -180,6 +191,18 @@
           link_text: (link.getAttribute('aria-label') || link.textContent || 'Facebook').trim()
         });
       }
+    });
+  };
+
+  // Zdarzenia zgłaszane przez main.js (CustomEvent 'ln:track'). Wysyłane tylko po zgodzie (sendEvent) i tylko z listy:
+  // nie wysyłamy form_start/form_submit – formularz mierzy automatyczny pomiar GA4, a konwersję wyłącznie generate_lead.
+  // Release 2.0: nowe sekcje/podstrony realizacji dodają nazwy tutaj (np. view_item) z tym samym content_type/content_id.
+  const ALLOWED_SITE_EVENTS = new Set(['select_content']);
+  const listenSiteEvents = () => {
+    document.addEventListener('ln:track', event => {
+      const { name, params } = event.detail || {};
+      if (!ALLOWED_SITE_EVENTS.has(name) || !params || typeof params !== 'object') return;
+      sendEvent(name, params);
     });
   };
 
@@ -231,5 +254,6 @@
 
   prepareFormTracking();
   trackLinkClicks();
+  listenSiteEvents();
   initConsentBanner();
 })();
