@@ -308,7 +308,15 @@ for(const location of ['hero', 'topbar', 'mobile_sticky']){
 }
 if(!isArtifact){
   const analyticsJs = fs.readFileSync(path.join(root, 'scripts/analytics.js'), 'utf8');
+  if(!/PRODUCTION_HOSTS = \['lnwnetrza\.pl', 'www\.lnwnetrza\.pl'\]/.test(analyticsJs)) fail('Analityka: brak ograniczenia GA4 do domeny produkcyjnej (PRODUCTION_HOSTS)');
+  if(!/ga-disable-\$\{MEASUREMENT_ID\}/.test(analyticsJs)) fail('Analityka: brak blokady ga-disable przy braku/wycofaniu zgody');
   if(/sendEvent\(\s*['"]form_/.test(analyticsJs) || /ALLOWED_SITE_EVENTS = new Set\(\[[^\]]*form_/.test(analyticsJs)) fail('Analityka: własne zdarzenia form_* dublowałyby automatyczny pomiar GA4 — konwersja tylko generate_lead');
+}
+// Każdy link zewnętrzny na stronie ma nazwane zdarzenie (automatyczne „Kliknięcia wychodzące” GA4 mogą być wyłączone bez utraty danych).
+for(const match of html.matchAll(/<a\b[^>]*href="(https?:\/\/[^"]+)"[^>]*>/gi)){
+  const tag = match[0], url = match[1];
+  const covered = /instagram\.com|facebook\.com/i.test(url) || /google\.[a-z.]+\/maps\//i.test(url) || /class="[^"]*press-card/.test(tag);
+  if(!covered) fail(`Analityka: link zewnętrzny bez nazwanego zdarzenia: ${url.slice(0, 70)}`);
 }
 
 // 4. Rozdzielenie środowisk

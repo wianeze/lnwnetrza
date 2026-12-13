@@ -7,6 +7,12 @@
   const LEAD_KEY = 'ln_generate_lead_pending';
   const CONSENT_GRANTED = 'granted';
   const CONSENT_DENIED = 'denied';
+  // Produkcyjny GA4 tylko na domenie produkcyjnej. Lokalnie, na staging/Preview (gdyby analytics.js tam trafił)
+  // i w testach gtag.js się nie ładuje — zdarzenia trafiają co najwyżej do lokalnego dataLayer.
+  const PRODUCTION_HOSTS = ['lnwnetrza.pl', 'www.lnwnetrza.pl'];
+  const isProductionHost = PRODUCTION_HOSTS.includes(window.location.hostname);
+  // Parametry adresu przekazywane do GA4: tylko kampanie (UTM). Inne parametry mogą zawierać dane osobowe.
+  const ALLOWED_QUERY_PARAMS = ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content', 'utm_term', 'utm_id'];
 
   let analyticsGranted = false;
   let tagLoadStarted = false;
@@ -57,7 +63,28 @@
     });
   };
 
-  const pageLocation = () => window.location.href.split('#')[0];
+  const sanitizeUrl = value => {
+    try {
+      const url = new URL(value, window.location.href);
+      const clean = new URLSearchParams();
+      url.searchParams.forEach((paramValue, name) => {
+        if (ALLOWED_QUERY_PARAMS.includes(name.toLowerCase())) clean.append(name, paramValue);
+      });
+      const query = clean.toString();
+      return `${url.origin}${url.pathname}${query ? `?${query}` : ''}`;
+    } catch {
+      return '';
+    }
+  };
+
+  // Bez fragmentu (#) i bez parametrów innych niż UTM.
+  const pageLocation = () => sanitizeUrl(window.location.href);
+
+  // Oficjalna blokada wysyłania przez tag Google (sprawdzana przed każdym wysłaniem danych):
+  // ustawiana przy braku lub wycofaniu zgody, żeby załadowany już gtag.js nie wysyłał automatycznych zdarzeń.
+  const setTagDisabled = disabled => {
+    window[`ga-disable-${MEASUREMENT_ID}`] = disabled;
+  };
 
   const eventParameters = extra => ({
     page_location: pageLocation(),
@@ -87,6 +114,7 @@
 
   const updateConsent = granted => {
     analyticsGranted = granted;
+    setTagDisabled(!granted);
     window.gtag('consent', 'update', {
       analytics_storage: granted ? 'granted' : 'denied',
       ad_storage: 'denied',
@@ -108,9 +136,17 @@
     window.gtag('js', new Date());
     window.gtag('config', MEASUREMENT_ID, {
       send_page_view: false,
+      page_location: pageLocation(),
       allow_google_signals: false,
       allow_ad_personalization_signals: false
     });
+
+    if (!isProductionHost) {
+      // Środowisko nieprodukcyjne: bez połączenia z GA4 (zdarzenia zostają w lokalnym dataLayer do testów).
+      sendPageView();
+      sendPendingLead();
+      return;
+    }
 
     const script = document.createElement('script');
     script.async = true;
@@ -162,7 +198,25 @@
         sendEvent('cta_click', {
           cta_name: link.dataset.analyticsCtaName || 'umow_konsultacje',
           cta_location: ctaLocation,
-          link_url: absoluteUrl
+          link_url: href
+        });
+        return;
+      }
+
+      // Linki zewnętrzne mają nazwane zdarzenia (zamiast automatycznego „click” z pomiaru zaawansowanego GA4),
+      // adres bez parametrów (np. identyfikatorów kliknięć) — walidator pilnuje, żeby każdy link zewnętrzny był objęty.
+      if (link.classList.contains('press-card')) {
+        sendEvent('click_publication', {
+          publication_name: (link.getAttribute('aria-label') || link.querySelector('h3')?.textContent || '').split(':')[0].trim(),
+          link_domain: link.hostname.replace(/^www\./, ''),
+          link_url: sanitizeUrl(absoluteUrl).split('?')[0]
+        });
+        return;
+      }
+
+      if (/^https?:\/\/(?:www\.)?google\.[a-z.]+\/maps\//i.test(absoluteUrl)) {
+        sendEvent('click_map', {
+          link_location: link.classList.contains('contact__map') ? 'map_image' : 'address'
         });
         return;
       }
@@ -179,7 +233,7 @@
 
       if (/^https?:\/\/(?:www\.)?instagram\.com\//i.test(absoluteUrl)) {
         sendEvent('click_instagram', {
-          link_url: absoluteUrl,
+          link_url: sanitizeUrl(absoluteUrl),
           link_text: (link.getAttribute('aria-label') || link.textContent || 'Instagram').trim()
         });
         return;
@@ -187,7 +241,7 @@
 
       if (/^https?:\/\/(?:www\.)?facebook\.com\//i.test(absoluteUrl)) {
         sendEvent('click_facebook', {
-          link_url: absoluteUrl,
+          link_url: sanitizeUrl(absoluteUrl),
           link_text: (link.getAttribute('aria-label') || link.textContent || 'Facebook').trim()
         });
       }
