@@ -64,12 +64,11 @@ replaceOnce(
   'skrypt trybu testowego'
 );
 
-// Open Graph bez obrazu: usuń og:image* (5 znaczników), duża karta Twittera → zwykła, JSON-LD bez "image".
-const ogImageTags = html.match(/[ \t]*<meta property="og:image(?::[a-z]+)?" content="[^"]*" \/>\r?\n/g) || [];
-if(ogImageTags.length !== 5) throw new Error(`Transformacja "Open Graph bez obrazu": oczekiwano 5 znaczników og:image*, znaleziono ${ogImageTags.length}`);
-ogImageTags.forEach(tag => { html = html.replace(tag, ''); });
-replaceOnce('<meta name="twitter:card" content="summary_large_image" />', '<meta name="twitter:card" content="summary" />', 'karta Twittera bez dużego obrazu');
-replaceOnce(/[ \t]*"image": "https:\/\/lnwnetrza\.pl\/assets\/og\/[^"]*",\r?\n/, '', 'JSON-LD bez obrazu Open Graph');
+// Open Graph bez obrazu (od Release 1.1 źródła nie mają og:image – to tylko zabezpieczenie artefaktu,
+// gdyby obraz wrócił do index.html przed potwierdzeniem praw): usuń og:image*, duża karta → zwykła, JSON-LD bez "image".
+html = html.replace(/[ \t]*<meta property="og:image(?::[a-z]+)?" content="[^"]*" \/>\r?\n/g, '');
+html = html.replace('<meta name="twitter:card" content="summary_large_image" />', '<meta name="twitter:card" content="summary" />');
+html = html.replace(/[ \t]*"image": "https:\/\/lnwnetrza\.pl\/assets\/og\/[^"]*",\r?\n/, '');
 
 fs.writeFileSync(path.join(out, 'index.html'), html, 'utf8');
 

@@ -160,7 +160,9 @@ if(isArtifact){
   if(/og:image|assets\/og\//.test(html)) fail('Artefakt testowy: zawiera obraz Open Graph (og:image / assets/og/) — publikacja zablokowana do potwierdzenia praw');
   if(existsExact('assets/og')) fail('Artefakt testowy: zawiera katalog assets/og/ (obraz Open Graph zablokowany)');
 }
-['og:type', 'og:site_name', 'og:locale', 'og:url', 'og:title', 'og:description', ...(isArtifact ? [] : ['og:image', 'og:image:width', 'og:image:height', 'og:image:alt'])].forEach(key => {
+// Release 1.1: og:image opcjonalny (zdjęcie OG wycofane do czasu potwierdzenia praw); jeśli wróci, sprawdzane są plik i wymiary.
+if(/ln-wnetrza-og\.jpg/.test(html)) fail('Open Graph: odwołanie do wycofanego zdjęcia ln-wnetrza-og.jpg (prawa niepotwierdzone)');
+['og:type', 'og:site_name', 'og:locale', 'og:url', 'og:title', 'og:description'].forEach(key => {
   if(!metaContent('property', key)) fail(`Open Graph: brak ${key}`);
 });
 if(metaContent('property', 'og:url') && metaContent('property', 'og:url') !== PROD_URL) fail('Open Graph: og:url musi być równy adresowi produkcyjnemu');
